@@ -2196,6 +2196,141 @@ const Cofre = (()=>{
   };
 })();
 
+
+/* ============================================================
+   3.2 BANCO DE DADOS (Supabase, o mesmo projeto da VTM)
+   Fala direto com a API do Supabase, sem biblioteca. A chave abaixo é a
+   chave PÚBLICA (publishable): pode ficar no arquivo. Quem manda de verdade
+   são as regras do banco: só quem tem login e consta em plm_acesso grava.
+   O link da tela (#tv) entra sem login e só lê a visão plm_tela.
+   ============================================================ */
+const SB = (() => {
+  const URL = "https://xqeyhsuoinayuwydyesu.supabase.co";
+  const KEY = "sb_publishable_in2r-6BF7LXXTfByeYP0Ew_Y8D_jCWx";
+  /* Usuário só do PLM: entra sozinho em todo aparelho. Só enxerga as tabelas plm_*.
+     Se um dia precisar trocar a senha, troque no Supabase e aqui. */
+  const APP_EMAIL = "plm@vtmmidia.com.br", APP_SENHA = "kPRa94bQ8kOfK0DA1rqPBhgl";
+  const CH = "vtm_plm_sb", CH_APAGADOS = "vtm_plm_apagados";
+  const BUCKET = "plm-fotos";
+  let sess = null;
+  try{ sess = JSON.parse(localStorage.getItem(CH) || "null"); }catch(e){}
+  const guardar = x => { sess = x; try{ x ? localStorage.setItem(CH, JSON.stringify(x)) : localStorage.removeItem(CH); }catch(e){} };
+
+  const logado = () => !!sess;
+  const somenteTela = () => (location.hash || "").toLowerCase() === "#tv" && !sess;
+
+  async function pedir(caminho, opc, tk){
+    const h = Object.assign({apikey:KEY, "Content-Type":"application/json"}, (opc && opc.headers) || {});
+    if(tk) h.Authorization = "Bearer " + tk;
+    const r = await fetch(URL + caminho, Object.assign({}, opc, {headers:h}));
+    if(!r.ok){
+      let t = ""; try{ t = await r.text(); }catch(e){}
+      const e = new Error("HTTP " + r.status + (t ? " · " + t.slice(0, 180) : "")); e.status = r.status; throw e;
+    }
+    return r.status === 204 ? null : r.json().catch(() => null);
+  }
+
+  async function token(){
+    if(!sess) return null;
+    if(Date.now() < sess.expira - 60000) return sess.access;
+    const r = await fetch(URL + "/auth/v1/token?grant_type=refresh_token", {method:"POST",
+      headers:{apikey:KEY, "Content-Type":"application/json"}, body:JSON.stringify({refresh_token:sess.refresh})});
+    if(r.status === 400 || r.status === 401){ guardar(null); return null; }   // sessão vencida: pede o login de novo
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    guardar({access:d.access_token, refresh:d.refresh_token, expira:Date.now() + d.expires_in * 1000, email:sess.email});
+    return sess.access;
+  }
+
+  async function entrarNoBanco(email, senha){
+    const r = await fetch(URL + "/auth/v1/token?grant_type=password", {method:"POST",
+      headers:{apikey:KEY, "Content-Type":"application/json"}, body:JSON.stringify({email, password:senha})});
+    if(!r.ok) throw new Error(r.status === 400 ? "E-mail ou senha incorretos." : "Não consegui falar com o banco (HTTP " + r.status + ").");
+    const d = await r.json();
+    guardar({access:d.access_token, refresh:d.refresh_token, expira:Date.now() + d.expires_in * 1000, email});
+  }
+
+  const lerApagados = () => { try{ return JSON.parse(localStorage.getItem(CH_APAGADOS) || "[]"); }catch(e){ return []; } };
+  const gravarApagados = l => { try{ localStorage.setItem(CH_APAGADOS, JSON.stringify(l)); }catch(e){} };
+  function apagarBem(n){ const l = lerApagados(); if(l.indexOf(String(n)) < 0){ l.push(String(n)); gravarApagados(l); } }
+
+  async function subirFoto(dataUrl, nome, tk){
+    const blob = await (await fetch(dataUrl)).blob();
+    const ext = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+    const caminho = nome + "-" + Date.now() + "." + ext;
+    const r = await fetch(URL + "/storage/v1/object/" + BUCKET + "/" + caminho, {method:"POST",
+      headers:{apikey:KEY, Authorization:"Bearer " + tk, "Content-Type":blob.type || "image/jpeg", "x-upsert":"true"}, body:blob});
+    if(!r.ok) throw new Error("foto: HTTP " + r.status);
+    return URL + "/storage/v1/object/public/" + BUCKET + "/" + caminho;
+  }
+
+  /* Tela (#tv) sem login: a visão só traz nº, placa, status, ponto no mapa e se há O.S aberta. */
+  function aplicarTela(linhas){
+    if(!linhas || !linhas.length) return;
+    const por = {}; BENS.forEach(b => por[String(b.n)] = b);
+    linhas.forEach(l => {
+      let b = por[String(l.n)];
+      if(!b){ b = bemNovo({n:String(l.n)}); BENS.push(b); por[String(l.n)] = b; }
+      b.placa = l.placa || ""; b.statusPLM = l.status || ""; b.lat = l.lat || ""; b.lng = l.lng || "";
+      b.ocorrencias = l.os_aberta ? [{id:"tela", statusAnd:"Aberta"}] : [];
+    });
+    const nos = new Set(linhas.map(l => String(l.n)));
+    BENS = BENS.filter(b => nos.has(String(b.n)));
+  }
+
+  /* Uma troca com o banco: manda o que está na fila e traz tudo. */
+  async function trocar(pac){
+    const tk = await token();
+    if(!tk){
+      if(somenteTela()){
+        aplicarTela(await pedir("/rest/v1/plm_tela?select=*&order=n"));
+        return {ok:true, bens:[], ocorrencias:[], agora:new Date().toISOString()};
+      }
+      throw new Error("sem sessão no banco");
+    }
+    const agora = new Date().toISOString(), por = sess.email || "";
+    const gravacao = {Prefer:"resolution=merge-duplicates,return=minimal"};
+
+    const ap = lerApagados();
+    for(const n of ap.slice()){
+      await pedir("/rest/v1/plm_bens?n=eq." + encodeURIComponent(n), {method:"DELETE"}, tk);
+      ap.splice(ap.indexOf(n), 1); gravarApagados(ap);
+    }
+    if(pac.bens.length){
+      await pedir("/rest/v1/plm_bens?on_conflict=n", {method:"POST", headers:gravacao,
+        body:JSON.stringify(pac.bens.map(b => ({n:parseInt(b.n, 10), dados:b, atualizado_em:b.atualizadoEm || agora, atualizado_por:por})))}, tk);
+    }
+    if(pac.ocorrencias.length){
+      await pedir("/rest/v1/plm_ocorrencias?on_conflict=id", {method:"POST", headers:gravacao,
+        body:JSON.stringify(pac.ocorrencias.map(o => ({id:String(o.id), bem_n:parseInt(o.bemN, 10), dados:o, atualizado_em:o.atualizadoEm || agora})))}, tk);
+    }
+    const bens = await pedir("/rest/v1/plm_bens?select=dados&order=n", {}, tk) || [];
+    const oc = await pedir("/rest/v1/plm_ocorrencias?select=bem_n,dados", {}, tk) || [];
+    return {ok:true, agora,
+      bens:bens.map(x => x.dados),
+      ocorrencias:oc.map(x => Object.assign({}, x.dados, {bemN:String(x.bem_n)}))};
+  }
+
+  /* Primeira carga: se o banco está vazio e o aparelho tem PLMs, manda todos. */
+  let semeado = false;
+  async function banco_vazio(){
+    const tk = await token(); if(!tk) return false;
+    const r = await pedir("/rest/v1/plm_bens?select=n&limit=1", {}, tk);
+    return !!r && r.length === 0;
+  }
+  async function semear(fila){
+    if(semeado || !sess) return;
+    if(await banco_vazio()) BENS.forEach(b => fila.add(String(b.n)));
+    semeado = true;
+  }
+
+  /* Entra sozinho com o usuário do PLM (uma vez; depois a sessão fica guardada e se renova). */
+  async function autoEntrar(){ await entrarNoBanco(APP_EMAIL, APP_SENHA); }
+
+  return {ativo:true, logado, somenteTela, token, trocar, semear, subirFoto, apagarBem, autoEntrar,
+          sair(){ guardar(null); }, get email(){ return sess ? sess.email : ""; }};
+})();
+
 /* ============================================================
    3.1 CONEXÃO COM A BASE
    Deixe vazio para o painel funcionar só no aparelho.
@@ -2669,6 +2804,7 @@ function bensParaGuardar(){
 }
 
 function gravar(){
+  if(SB.somenteTela()) return true;   // link da tela: só olha, não guarda nada no aparelho
   const deu = Cofre.gravar(JSON.stringify({
     versao:1, salvoEm:new Date().toISOString(),
     marca:Nuvem.marca, fila:[...Nuvem.fila], bens:bensParaGuardar(), usuarios:USUARIOS,
@@ -2897,6 +3033,7 @@ const Nuvem = {
   ultimoErro: "",
 
   get endereco(){ return ENDERECO_BASE || lerConfig(CH_BASE, ""); },
+  get conectada(){ return SB.ativo || !!this.endereco; },
 
   marcarAlterado(n){
     this.fila.add(String(n));
@@ -2908,7 +3045,7 @@ const Nuvem = {
       const b = BENS.find(x => String(x.n) === String(n));
       if(!b) return;
       const reg = {n:String(b.n), imgMonitor:b.imgMonitor||"", imgMonitor2:b.imgMonitor2||"",
-                   cadastradoPor:b.cadastradoPor||"", atualizadoEm:b.atualizadoEm||""};
+                   cadastradoPor:b.cadastradoPor||"", cadastradoPorEm:b.cadastradoPorEm||"", atualizadoEm:b.atualizadoEm||""};
       TODAS_AS_COLUNAS.forEach(c => { if(c.c !== "n") reg[c.c] = b[c.c] || ""; });
       reg.det = b.det ? JSON.stringify(b.det) : "";
       bens.push(reg);
@@ -2951,8 +3088,11 @@ const Nuvem = {
     let mudou = false;
 
     (resp.bens||[]).forEach(rb => {
-      const b = porN[String(rb.n)];
-      if(!b) return;
+      let b = porN[String(rb.n)];
+      if(!b){                                              // PLM criado em outro aparelho
+        b = bemNovo({n:String(rb.n)}); b.ocorrencias = [];
+        BENS.push(b); porN[String(rb.n)] = b; mudou = true;
+      }
       if(this.fila.has(String(rb.n))) return;             // alteração local ainda não enviada vence
       if(String(rb.atualizadoEm||"") <= String(b.atualizadoEm||"")) return;
       TODAS_AS_COLUNAS.forEach(c => {
@@ -2962,6 +3102,7 @@ const Nuvem = {
       b.imgMonitor2 = rb.imgMonitor2||"";
       b.det = lerDet(rb.det);
       b.cadastradoPor = rb.cadastradoPor||"";
+      b.cadastradoPorEm = rb.cadastradoPorEm||b.cadastradoPorEm||"";
       b.atualizadoEm = rb.atualizadoEm||"";
       /* A base pode chegar sem o chip (coluna ainda vazia): o da planilha
          de chips volta, como acontece ao abrir o painel. */
@@ -3099,6 +3240,12 @@ const Nuvem = {
     if(!pendentes.length) return true;
 
     for(const p of pendentes){
+      if(SB.ativo){
+        const tk = await SB.token();
+        if(!tk) throw new Error("sem sessão no banco");
+        p.obj[p.campo] = await SB.subirFoto(p.obj[p.campo], p.nome, tk);
+        continue;
+      }
       const r = await fetch(url, {
         method:"POST",
         headers:{"Content-Type":"text/plain;charset=utf-8"},
@@ -3138,29 +3285,44 @@ const Nuvem = {
     /* Nada sai antes de as fotos guardadas no aparelho voltarem para o lugar:
        senão a marca "idb:" iria para a base no lugar da foto. */
     await FotosAparelho.pronto;
-    const url = this.endereco;
-    if(!url){ this.pintar(); if(aviso) avisar("Configure a conexão com a base primeiro"); return false; }
+    const url = this.endereco, sb = SB.ativo;
+    if(!url && !sb){ this.pintar(); if(aviso) avisar("Configure a conexão com a base primeiro"); return false; }
     if(this.ocupada) return false;
+    if(sb && !SB.logado() && !SB.somenteTela()){
+      try{ await SB.autoEntrar(); }
+      catch(err){
+        this.estado = "erro"; this.ultimoErro = String(err.message || err); this.pintar();
+        if(aviso) avisar("Não consegui entrar no banco: " + this.ultimoErro);
+        return false;
+      }
+    }
 
     this.ocupada = true;
     this.estado = "enviando";
     this.pintar();
+    try{ if(sb && SB.logado()) await SB.semear(this.fila); }catch(e){ /* o erro aparece logo abaixo, na troca */ }
 
     const enviados = [...this.fila];
     const ativEnviadas = [...this.ativFila];
     const emailsEnviados = [...this.emailFila];
     try{
-      await this.subirFotos(url);
-      // text/plain evita a verificação prévia do navegador, que o Apps Script não responde.
-      const r = await fetch(url, {
-        method:"POST",
-        headers:{"Content-Type":"text/plain;charset=utf-8"},
-        body: JSON.stringify(this.pacote()),
-        redirect:"follow"
-      });
-      if(!r.ok) throw new Error("HTTP " + r.status);
-      const resp = await r.json();
-      if(!resp.ok) throw new Error(resp.erro || "recusado pela base");
+      let resp;
+      if(sb){
+        if(SB.logado()) await this.subirFotos(url);
+        resp = await SB.trocar(this.pacote());
+      } else {
+        await this.subirFotos(url);
+        // text/plain evita a verificação prévia do navegador, que o Apps Script não responde.
+        const r = await fetch(url, {
+          method:"POST",
+          headers:{"Content-Type":"text/plain;charset=utf-8"},
+          body: JSON.stringify(this.pacote()),
+          redirect:"follow"
+        });
+        if(!r.ok) throw new Error("HTTP " + r.status);
+        resp = await r.json();
+        if(!resp.ok) throw new Error(resp.erro || "recusado pela base");
+      }
 
       enviados.forEach(n => this.fila.delete(n));   // confirmados
       ativEnviadas.forEach(id => this.ativFila.delete(id));
@@ -4024,6 +4186,7 @@ const ModoTV = (() => {
 
   function pintar(){
     if(!raiz) return;
+    if(Object.keys(celulas).length !== BENS.length) montarGrade();
     let ok = 0, pr = 0, mt = 0;
     BENS.forEach(b => {
       const c = celulas[String(b.n)]; if(!c) return;
@@ -4047,7 +4210,7 @@ const ModoTV = (() => {
 
   async function conferir(){
     if(!raiz || !raiz.classList.contains("on")) return;
-    if(Nuvem.endereco && !Nuvem.ocupada){ try{ await Nuvem.sincronizar(false); }catch(e){} }
+    if(Nuvem.conectada && !Nuvem.ocupada){ try{ await Nuvem.sincronizar(false); }catch(e){} }
     ultima = Date.now();
     pintar();
   }
@@ -4057,7 +4220,7 @@ const ModoTV = (() => {
     const dec = Math.min(Date.now() - ultima, CICLO);
     raiz.querySelector("#mtvAnel").style.strokeDashoffset = (75.4 * dec / CICLO).toFixed(1);
     const s = raiz.querySelector("#mtvSinal"), tx = raiz.querySelector("#mtvSinalTxt");
-    const erro = Nuvem.endereco && Nuvem.estado === "erro";
+    const erro = Nuvem.conectada && Nuvem.estado === "erro";
     s.classList.toggle("erro", !!erro);
     tx.textContent = erro ? "Sem conexão · tentando de novo"
       : dec < 900 ? "Atualizado às " + new Date(ultima).toLocaleTimeString("pt-BR")
@@ -4067,8 +4230,7 @@ const ModoTV = (() => {
     quadro = requestAnimationFrame(quadroAnel);
   }
 
-  function abrir(){
-    if(!raiz) montar();
+  function montarGrade(){
     const grade = raiz.querySelector("#mtvGrade");
     celulas = {};
     grade.innerHTML = "";
@@ -4079,6 +4241,11 @@ const ModoTV = (() => {
       grade.appendChild(c); celulas[String(b.n)] = c;
     });
     raiz.querySelector("#mtvSub").textContent = `Os ${BENS.length} PLMs da frota, conferidos a cada 5 segundos`;
+  }
+
+  function abrir(){
+    if(!raiz) montar();
+    montarGrade();
     raiz.classList.add("on");
     document.body.style.overflow = "hidden";
     escala(); telaCheia();
@@ -5756,6 +5923,7 @@ function entrar(){
   pintarQuem(); pintarAdmin();
   modoInicialDoPerfil();
   avisar(`Bom trabalho, ${u.nome.split(" ")[0]}`);
+  Nuvem.sincronizar(false);
 }
 
 /* Sair encerra a sessão de quem estava usando e devolve a tela de entrada.
@@ -6359,7 +6527,9 @@ async function apagarPLM(){
   const i = abertoIdx;
   fecharFicha();
   BENS.splice(i, 1);
+  SB.apagarBem(b.n);
   gravar(); redesenhar();
+  Nuvem.sincronizar(false);
   avisar("PLM apagado");
 }
 
@@ -7731,7 +7901,7 @@ if(!Cofre.disponivel){
   setTimeout(() => avisar("Sem gravação no aparelho. Exporte antes de fechar."), 900);
 }
 
-if(Nuvem.endereco){
+if(Nuvem.conectada){
   Nuvem.sincronizar(false);
   /* Varredura a cada 20s: o que outra pessoa registrar aparece rápido aqui.
      Quem salva algo já dispara a sincronização na hora — isto é só para pegar
@@ -7758,7 +7928,7 @@ if("serviceWorker" in navigator && location.protocol === "https:"){
 
 // Avisa antes de fechar se ainda há coisa por enviar.
 window.addEventListener("beforeunload", ev => {
-  if(Nuvem.endereco && Nuvem.fila.size){ ev.preventDefault(); ev.returnValue = ""; }
+  if(Nuvem.conectada && Nuvem.fila.size){ ev.preventDefault(); ev.returnValue = ""; }
 });
 </script>
 <script>
