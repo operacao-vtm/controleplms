@@ -274,6 +274,8 @@ html.acesso-travado .item-modo{display:none}
 .mtv-geo-msg{position:absolute;left:1010px;right:56px;top:150px;height:674px;display:grid;place-items:center;text-align:center;padding:40px;font-size:26px;color:#A9C7CB;z-index:5;pointer-events:none;background:rgba(14,46,53,.72);border-radius:14px}
 .mtv-geo-msg[hidden]{display:none}
 .mtv .gp span{font-size:16px;padding:4px 10px}
+.mtv-geo .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.55)}
+.mtv-geo{background:#1b2428}
 .mtv .gp i{width:22px;height:22px}
 .mtv-rodape{position:absolute;left:56px;right:56px;bottom:56px}
 .mtv-grade{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:158px;gap:14px}
@@ -876,6 +878,14 @@ html[data-tema="escuro"] .pr-ok{color:#4ADE9E}
 
 /* relatórios */
 .chips{padding:13px 14px;display:flex;flex-wrap:wrap;gap:7px}
+.colabs{display:flex;flex-wrap:wrap;gap:8px}
+.colab{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:99px;border:1px solid var(--borda2);
+  background:var(--carta2);font-size:13px;font-weight:600;color:var(--tinta2);cursor:pointer;transition:.15s;text-transform:none;letter-spacing:0}
+.colab input{position:absolute;opacity:0;pointer-events:none}
+.colab .cx{width:18px;height:18px;border-radius:5px;border:2px solid var(--tinta3);display:grid;place-items:center;flex:none}
+.colab:has(input:checked){border-color:var(--marca-b);color:var(--tinta)}
+.colab:has(input:checked) .cx{background:linear-gradient(135deg,var(--marca-a),var(--marca-b));border-color:transparent}
+.colab:has(input:checked) .cx::after{content:"";width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
 .chips-dica{flex:1 0 100%;margin:0 0 3px;font-size:11.5px;color:var(--tinta3);line-height:1.4}
 .chip{
   display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border-radius:99px;
@@ -1025,6 +1035,11 @@ html[data-tema="escuro"] .pedido-ok{color:#4ADE9E}
 /* Sinal de compra: ponto no canto. Era laranja sobre célula laranja e sumia.
    Em ciano ele contrasta com todos os estados, e o anel escuro por fora o
    destaca também do fundo do mapa. */
+.cel.com-os::before,.mtv-t.com-os::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:repeating-linear-gradient(45deg,rgba(0,0,0,.34) 0 4px,transparent 4px 9px)}
+.mtv-t.com-os::before{background:repeating-linear-gradient(45deg,rgba(0,0,0,.34) 0 8px,transparent 8px 18px)}
+.mtv-leg i.os{background:#14424B repeating-linear-gradient(45deg,rgba(0,0,0,.5) 0 4px,transparent 4px 9px)}
 .cel.compra::after{
   content:"";position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;
   background:var(--compra);
@@ -1819,7 +1834,9 @@ const ST_SOLUCAO  = ["", SOL_SUBSTITUICAO, "Manutenção corretiva por conserto"
                      SOL_AGUARDANDO, "Não resolvida"];
 /* Tipo da O.S. (build 33) — é o que separa as linhas dos relatórios da semana e do mês.
    Mesma lista do REL_TIPOS do bloco do relatório. */
-const TIPOS_OS = ["Troca de material","Comprovação","Instalação de componente"];
+const TIPOS_OS = ["Energia Elétrica","Roteador de Internet","Controladora TB","Componentes Painel de LED"];
+const TECNICOS_RESP = ["Robert Furtuoso · VTM","Pacheco · EPX","Equipe Manutenção · VTM"];
+const COLABORADORES = TECNICOS_RESP;   // mesmos técnicos: um é o principal, os outros são ajudantes
 const STATUS_TELA = ["Online","Offline"];   // campo próprio, acima do Tipo: como o painel foi encontrado
 const CHAVE = "vtm_plm_v1";
 
@@ -1974,7 +1991,7 @@ function lerPedido(v){
 const Geo = (() => {
   const MANAUS = [-3.1190, -60.0217];
   const TILE_CLARO = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
-  const TILE_ESCURO = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+  const TILE_ESCURO = TILE_CLARO;   // o mapa escuro da TV é o mesmo mapa, escurecido por filtro (sem chave de acesso)
   const CRED = '&copy; OpenStreetMap';
   let carregando = null, tec = null, tv = null, pick = null, pickPos = null;
 
@@ -2587,7 +2604,7 @@ const Nuvem = {
       (b.ocorrencias||[]).forEach(o => ocorrencias.push({
         id:o.id, bemN:String(b.n), nc:o.nc||"", os:o.os||"", tipo:o.tipo||"", statusTela:o.statusTela||"", encerradaPorEm:o.encerradaPorEm||"",
         dataAbertura:o.dataAbertura||"", pri:o.pri||"", solucao:o.solucao||"",
-        statusAnd:o.statusAnd||"", statusSol:o.statusSol||"", responsavel:o.responsavel||"",
+        statusAnd:o.statusAnd||"", statusSol:o.statusSol||"", responsavel:o.responsavel||"", colab:o.colab||[],
         dataEncerramento:o.dataEncerramento||"", aguardandoPeca:o.aguardandoPeca?1:0,
         pausaInicio:o.pausaInicio||"", msPausado:o.msPausado||0,
         analise:o.analise||"", imgServico:o.imgServico||"",
@@ -2652,7 +2669,7 @@ const Nuvem = {
         tipo:ro.tipo||"", statusTela:ro.statusTela||"", encerradaPorEm:ro.encerradaPorEm||"",
         pri:ro.pri||"Normal", solucao:ro.solucao||"", statusAnd:ro.statusAnd||"Aberta",
         statusSol: (ro.statusSol === SOL_ANTIGO_AGUARDANDO ? SOL_AGUARDANDO : (ro.statusSol||"")),
-        responsavel:ro.responsavel||"",
+        responsavel:ro.responsavel||"", colab:ro.colab||[],
         dataEncerramento:ro.dataEncerramento||"",
         criadaEm:ro.criadaEm||"",
         aguardandoPeca: ro.aguardandoPeca==1 || ro.aguardandoPeca===true,
@@ -2936,7 +2953,7 @@ function desenharMapas(){
     const tTec = `PLM ${b.n}${b.statusPLM?` · ${b.statusPLM}`:""}${b.endereco?` · ${b.endereco}`:""} · ` + (o
       ? `${o.statusAnd || "Aberta"}${o.os?` ${o.os}`:""}${o.nc?` · ${o.nc}`:""}${o.statusTela?` · painel ${o.statusTela.toLowerCase()}`:""}`
       : "sem ocorrência registrada") + (pedidoAberto(o) ? ` · AGUARDANDO COMPRA: ${pedidoResumo(o)}` : "");
-    tec.push(`<button class="cel ${o?"aberta":"conforme"}${stCls}${telaCls}${foraTec}${compra}" data-i="${i}"
+    tec.push(`<button class="cel ${o?"aberta com-os":"conforme"}${stCls}${telaCls}${foraTec}${compra}" data-i="${i}"
       title="${esc(tTec)}" aria-label="${esc(tTec)}">${conteudoCelAdm(b)}</button>`);
   });
 
@@ -3512,7 +3529,7 @@ function abrirFicha(i, contexto){
           </div>
         </div>
         <div class="campo full">
-          <label>Tipo</label>
+          <label>Tipo de ocorrência</label>
           <select id="o_tipo">${opcoes([""].concat(TIPOS_OS).concat(oc.tipo && TIPOS_OS.indexOf(oc.tipo) < 0 ? [oc.tipo] : []), oc.tipo || "")}</select>
         </div>
         <div class="campo full">
@@ -3521,8 +3538,19 @@ function abrirFicha(i, contexto){
         </div>
         <div class="tres">
           <div class="campo"><label>Prioridade</label><select id="o_pri">${opcoes(PRIORIDADES, oc.pri)}</select></div>
-          <div class="campo"><label>Andamento</label><select id="o_stand">${opcoes(ST_ANDAMENTO, oc.statusAnd)}</select></div>
+          <div class="campo"><label>Status</label><select id="o_stand">${opcoes(ST_ANDAMENTO, oc.statusAnd)}</select></div>
           <div class="campo"><label>Solução</label><select id="o_stsol">${opcoes(ST_SOLUCAO, oc.statusSol)}</select></div>
+        </div>
+
+        <div class="campo full">
+          <label>Técnico responsável</label>
+          <select id="o_resp">${opcoes([""].concat(TECNICOS_RESP).concat(o && o.responsavel && TECNICOS_RESP.indexOf(o.responsavel) < 0 ? [o.responsavel] : []), (o && o.responsavel) || "")}</select>
+        </div>
+
+        <div class="campo full">
+          <label>Em colaboração com</label>
+          <div class="colabs" id="o_colab">${COLABORADORES.concat((oc.colab||[]).filter(x => COLABORADORES.indexOf(x) < 0)).map(n =>
+            `<label class="colab"><input type="checkbox" value="${esc(n)}"${(oc.colab||[]).indexOf(n) >= 0 ? " checked" : ""}><span class="cx"></span>${esc(n)}</label>`).join("")}</div>
         </div>
 
         <div class="campo full" id="boxSolucao" style="${oc.statusSol===SOL_SUBSTITUICAO?"display:none":""}">
@@ -3645,7 +3673,7 @@ const ModoTV = (() => {
         <div class="mtv-grade" id="mtvGrade"></div>
         <div class="mtv-leg">
           <span><i class="u"></i>Em uso</span><span><i class="d"></i>Disponível</span>
-          <span><i class="m"></i>Em manutenção</span><span><i class="s"></i>Sem status</span>
+          <span><i class="m"></i>Em manutenção</span><span><i class="s"></i>Sem status</span><span><i class="os"></i>Com O.S aberta</span>
         </div>
       </section>
       <div class="mtv-geo" id="mtvGeo"></div><div class="mtv-geo-msg" id="mtvGeoMsg" hidden></div>
@@ -3689,6 +3717,7 @@ const ModoTV = (() => {
       const c = celulas[String(b.n)]; if(!c) return;
       const st = b.statusPLM;
       c.classList.remove("prob","mat");
+      c.classList.toggle("com-os", !!ocorrenciaCorrente(b));
       c.classList.toggle("st-uso",  st === "EM USO");
       c.classList.toggle("st-disp", st === "DISPONÍVEL");
       c.classList.toggle("st-manu", st === "EM MANUTENÇÃO");
@@ -3873,6 +3902,8 @@ function salvarFicha(){
   // O.S, data e responsável nascem com a ocorrência e não se editam depois.
   o.os = o.os || proximaOS();
   o.dataAbertura = o.dataAbertura || hoje();
+  if(v("o_resp")) o.responsavel = v("o_resp");
+  o.colab = Array.from(document.querySelectorAll("#o_colab input:checked")).map(x => x.value);
   if(!o.responsavel){
     // Sem ninguém identificado, fica vazio: melhor em branco do que chutado.
     o.responsavel = (QUEM && QUEM.perfil !== "Observador") ? QUEM.nome : "";
@@ -6957,7 +6988,7 @@ document.addEventListener("keydown", ev => {
      nome na lista de pessoas, com a equipe dela.
    ================================================================ */
 var REL_H = 3600000, REL_D = 24 * REL_H;
-var REL_TIPOS = ['Troca de material', 'Comprovação', 'Instalação de componente'];
+var REL_TIPOS = ['Energia Elétrica', 'Roteador de Internet', 'Controladora TB', 'Componentes Painel de LED'];
 var REL_SEM_TIPO = 'Sem tipo';
 var REL_PESSOAS = [{ nome: 'Carlene', equipe: 'Carlene' }, { nome: 'Alexandre', equipe: 'Alexandre' }];
 var REL_EQUIPES = ['Carlene', 'Alexandre'];
@@ -7032,7 +7063,9 @@ function relMonta(p, os, ativ, mostrarAtiv, agoraT) {
   var tipoDe = function (o) { return o.tipo || REL_SEM_TIPO; };
   var dentro = function (t) { return t !== null && t !== undefined && t >= p.ini && t < p.fim; };
   var semTipo = os.some(function (o) { return !o.tipo; });
-  var linhas = REL_TIPOS.concat(semTipo ? [REL_SEM_TIPO] : []);
+  var antigos = [];
+  os.forEach(function (o) { if (o.tipo && REL_TIPOS.indexOf(o.tipo) < 0 && antigos.indexOf(o.tipo) < 0) antigos.push(o.tipo); });
+  var linhas = REL_TIPOS.concat(antigos).concat(semTipo ? [REL_SEM_TIPO] : []);
   var abertos = os.filter(function (o) { return dentro(o.ab); });
   var encerr = os.filter(function (o) { return dentro(o.en); });
   var emAberto = os.filter(function (o) { return o.en === null || o.en === undefined; });
