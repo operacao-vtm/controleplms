@@ -773,6 +773,9 @@ html[data-tema="escuro"] .entrada-erro{color:#FF8A6B}
   padding:11px 12px;border-radius:8px;font-size:14px;font-weight:700;
   color:var(--tinta);background:none;cursor:pointer}
 .menu-grupo:hover{background:var(--carta2)}
+.menu-versao{padding:10px 14px;font-size:11px;color:var(--tinta3);border-top:1px solid var(--borda);text-align:center;letter-spacing:.02em}
+.marca-txt .vers{font-style:normal;font-weight:800;color:var(--marca-b)}
+.mtv-versao{position:absolute;right:56px;bottom:18px;font-size:16px;color:#5F8A91;letter-spacing:.02em}
 .menu-grupo .seta{width:16px;height:16px;fill:none;stroke:var(--tinta3);stroke-width:2;transition:transform .18s}
 .menu-grupo.aberto .seta{transform:rotate(180deg)}
 .menu-sub{display:none;padding:2px 0 6px 8px;margin:0 0 2px 4px;border-left:2px solid var(--borda)}
@@ -1357,7 +1360,7 @@ html[data-tema="escuro"] .rp-mais{color:#4ADE9E}
     <div class="marca">
       <span class="logo-marca" role="img" aria-label="TESLED"></span>
       <span class="marca-txt">
-        <span>TESLED · Manutenção</span>
+        <span>TESLED · Manutenção · <i class="vers" data-versao-curta></i></span>
         <b>Painel de Controle PLM</b>
       </span>
     </div>
@@ -1430,6 +1433,7 @@ html[data-tema="escuro"] .rp-mais{color:#4ADE9E}
       <button data-a="sincronizar" data-perfis="a t"><svg viewBox="0 0 24 24"><path d="M20 11A8 8 0 006.3 6.3L4 8.5m0 0V4m0 4.5h4.5M4 13a8 8 0 0013.7 4.7L20 15.5m0 0V20m0-4.5h-4.5"/></svg>Sincronizar agora</button>
       <button data-a="linkAcesso" data-perfis="a"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 007.5.5l3-3a5 5 0 00-7-7l-1.5 1.5M14 11a5 5 0 00-7.5-.5l-3 3a5 5 0 007 7l1.5-1.5"/></svg>Compartilhar link de acesso</button>
     </div>
+    <div class="menu-versao" data-versao></div>
   </div>
 </header>
 
@@ -1650,6 +1654,7 @@ html[data-tema="escuro"] .rp-mais{color:#4ADE9E}
     <button class="bt forte" id="btEntrar">Entrar</button>
     <button class="bt" id="btCancelarEntrada" style="display:none">Cancelar</button>
     <p class="entrada-erro" id="entradaErro"></p>
+    <p class="entrada-nota" data-versao style="text-align:center;margin-top:10px"></p>
     <p class="entrada-nota">Entre com seu nome e senha. Cada perfil vê e faz
     apenas o que lhe cabe.</p>
   </div>
@@ -1839,6 +1844,13 @@ const TECNICOS_RESP = ["Robert Furtuoso · VTM","Pacheco · EPX","Equipe Manuten
 const COLABORADORES = TECNICOS_RESP;   // mesmos técnicos: um é o principal, os outros são ajudantes
 const STATUS_TELA = ["Online","Offline"];   // campo próprio, acima do Tipo: como o painel foi encontrado
 const CHAVE = "vtm_plm_v1";
+/* Versão do sistema: sobe a cada arquivo novo entregue. Aparece no topo, no menu ⋮,
+   na tela de entrada e no Modo TV, para saber qual arquivo está no ar. */
+const VERSAO = "1.0", VERSAO_DATA = "14/12/2026 13:40";
+function pintarVersao(){
+  document.querySelectorAll("[data-versao]").forEach(e => { e.textContent = "Versão " + VERSAO + " · " + VERSAO_DATA; });
+  document.querySelectorAll("[data-versao-curta]").forEach(e => { e.textContent = "v" + VERSAO; });
+}
 
 /* ------------------------------------------------------------
    ACESSO DE ADMINISTRADOR
@@ -4150,6 +4162,7 @@ const ModoTV = (() => {
         </div>
       </section>
       <div class="mtv-geo" id="mtvGeo"></div><div class="mtv-geo-msg" id="mtvGeoMsg" hidden></div>
+      <span class="mtv-versao" data-versao></span>
       <section class="mtv-rodape" aria-label="Resumo por status">
         <div class="mtv-cont">
           <div class="k"><b id="mtvOk">0</b><span>em uso</span></div>
@@ -4160,6 +4173,7 @@ const ModoTV = (() => {
       </section>
     </div>`;
     document.body.appendChild(raiz);
+    pintarVersao();
     raiz.querySelector("#mtvSair").addEventListener("click", fechar);
     raiz.addEventListener("dblclick", telaCheia);
     window.addEventListener("resize", escala);
@@ -7898,6 +7912,7 @@ if(QUEM === "dispensado") QUEM = null;
    senha: o próprio link já diz o que essa pessoa pode ver. A senha é para quem
    abre o painel completo e vai registrar em nome de alguém. */
 else if(!QUEM && !document.documentElement.classList.contains("acesso-travado")) pedirEntrada();
+pintarVersao();
 pintarQuem(); pintarAdmin();
 modoInicialDoPerfil();   /* reabriu com sessão guardada: volta ao modo do perfil */
 
