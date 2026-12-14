@@ -4358,8 +4358,12 @@ function salvarFicha(){
 
   if(!podeAlterar(corrente, stand)){ avisar(motivoBloqueio(corrente)); return; }
 
+  /* Qualquer campo da O.S marcado (status da tela, tipo, técnico, colaboração,
+     solução, análise ou foto) vale como registro: a O.S abre mesmo sem a descrição. */
+  const algoMarcado = !!(v("o_stela") || v("o_tipo") || v("o_resp") || v("o_stsol") || v("o_sol") || v("o_analise")
+    || document.querySelector("#o_colab input:checked") || ("servico" in rascunhoFoto && rascunhoFoto.servico));
   // Nada preenchido e nada aberto: só o cadastro foi editado.
-  if(!nc && !corrente){
+  if(!nc && !corrente && !algoMarcado){
     gravar(); redesenhar(); fecharFicha(); avisar("Cadastro salvo");
     Nuvem.sincronizar(false);
     return;
