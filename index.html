@@ -308,11 +308,11 @@ html.acesso-travado .item-modo{display:none}
 .mtv-gar .nome.vazio{font-size:40px;color:#7FA3A8}
 .mtv-gar .det{font-size:20px;color:#A9C7CB}
 .mtv-gar .det b{color:#E6F2F3}
-.mtv-cont{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.mtv-cont{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
 .mtv-cont div{background:#0E2E35;border:1px solid #1D4B55;border-radius:14px;padding:14px 26px;display:flex;align-items:center;gap:20px}
 .mtv-cont b{display:block;font-size:72px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .mtv-cont span{font-size:28px;color:#A9C7CB}
-.mtv-cont .k b{color:#3DD39B} .mtv-cont .v b{color:#5AA2F5} .mtv-cont .a b{color:#F5B800}
+.mtv-cont .o b{color:#FF8A6B} .mtv-cont .k b{color:#3DD39B} .mtv-cont .v b{color:#5AA2F5} .mtv-cont .a b{color:#F5B800}
 .mtv-feed{background:#0E2E35;border:1px solid #1D4B55;border-radius:18px;padding:22px 26px;flex:1;overflow:hidden}
 .mtv-feed h3{font-size:19px;font-weight:600;color:#A9C7CB;margin:0 0 14px}
 .mtv-feed ul{list-style:none;margin:0;padding:0}
@@ -1859,7 +1859,317 @@ let souAdmin = !EXIGE_ADMIN;
 /* ============================================================
    2. BENS DE FÁBRICA (16 PLMs, numerados de 1 a 16)
    ============================================================ */
-const DE_FABRICA = Array.from({length:16}, (_, k) => ({n:String(k+1)}));
+/* Os 16 PLMs como estavam preenchidos em 14/12/2026. Entram só em aparelho que ainda não tem dados. */
+const DE_FABRICA = [
+ {
+  "n": "1",
+  "placa": "PLM - 01",
+  "nomeRemoto": "PLM - 01 - GETÚLIO VARGAS - TB02",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB 02",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "AV. GETÚLIO VARGAS",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.1344822079486048",
+  "lng": "-60.02079695463181",
+  "atualizadoEm": "2026-12-14T14:45:59.583Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:45:59.583Z"
+ },
+ {
+  "n": "2",
+  "placa": "PLM - 03",
+  "nomeRemoto": "PLM - 03 - AUTAZ - MIRIM",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB 01",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "AV. AUTAZ MIRIM - FRENTE APA MÓVEIS",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.0461703502153",
+  "lng": "-59.94323819875718",
+  "atualizadoEm": "2026-12-14T14:48:22.439Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:48:22.439Z"
+ },
+ {
+  "n": "3",
+  "placa": "PLM - 04",
+  "nomeRemoto": "PARADA",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB 01",
+  "tbNumero": "000",
+  "roteador": "NÃO",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "PADARA DEPÓSITO JÉSSICA",
+  "statusPLM": "DISPONÍVEL",
+  "atualizadoEm": "2026-12-14T14:49:17.098Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:49:17.099Z"
+ },
+ {
+  "n": "4",
+  "placa": "PLM - 05",
+  "nomeRemoto": "PARADA",
+  "tipoCarreta": "Maior",
+  "tbInstalada": "000",
+  "tbNumero": "000",
+  "roteador": "NÃO",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "000",
+  "endereco": "PARADA DEPÓSITO JÉSSICA",
+  "statusPLM": "EM MANUTENÇÃO",
+  "atualizadoEm": "2026-12-14T14:49:52.017Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:49:52.017Z"
+ },
+ {
+  "n": "5",
+  "placa": "PLM - 06",
+  "nomeRemoto": "PLM - 06 - TRIÂNGULO PARAÍBA",
+  "tipoCarreta": "Maior",
+  "tbInstalada": "TB 01",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "AV. UMBERTO CALDERARO FILHO",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.090588332734092",
+  "lng": "-60.009148120880134",
+  "atualizadoEm": "2026-12-14T14:51:46.211Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:51:46.211Z"
+ },
+ {
+  "n": "6",
+  "placa": "PLM - 07",
+  "nomeRemoto": "PLM - 07 - MINDU CONDOMINIOS - TB02",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB - 02",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "000",
+  "endereco": "PASSEIO DO MINDU CONDOMINIOS",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.089423268180103",
+  "lng": "-60.01295417547227",
+  "atualizadoEm": "2026-12-14T14:53:10.146Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:53:10.146Z"
+ },
+ {
+  "n": "7",
+  "placa": "PLM - 09",
+  "nomeRemoto": "PLM - 09 - APA TORQUATO",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB 01",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "AV. TORQUATO TAPAJÓS - FRENTE APA MOVEIS",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.066879687481118",
+  "lng": "-60.02489537000657",
+  "atualizadoEm": "2026-12-14T14:54:49.478Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:54:49.478Z"
+ },
+ {
+  "n": "8",
+  "placa": "PLM - 11",
+  "nomeRemoto": "PLM - 11 - GIGANTE SHOPPING",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB - 01",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "000",
+  "endereco": "AV. ALPHAVILE - FRENTE SHOPPING CIDADE LESTE",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.0472310664526203",
+  "lng": "-59.94475364685059",
+  "atualizadoEm": "2026-12-14T14:56:05.614Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:56:05.614Z"
+ },
+ {
+  "n": "9",
+  "placa": "PLM - 12",
+  "nomeRemoto": "PLM - 12 - MINDU DETRAN - TB02",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB02",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "PASSEIO DO MINDU DENTRAN",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.0913275454430336",
+  "lng": "-60.014834403991706",
+  "atualizadoEm": "2026-12-14T14:57:49.356Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:57:49.356Z"
+ },
+ {
+  "n": "10",
+  "placa": "PLM - 13",
+  "nomeRemoto": "PARADA",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "PARADA",
+  "tbNumero": "000",
+  "roteador": "NÃO",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "NÃO",
+  "endereco": "DEPÓSITO JÉSSICA",
+  "statusPLM": "DISPONÍVEL",
+  "atualizadoEm": "2026-12-14T14:58:29.904Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T14:58:29.904Z"
+ },
+ {
+  "n": "11",
+  "placa": "PLM - 14",
+  "nomeRemoto": "PLM - 14 - DELEGACIA RECIFE",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB 01",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "AV. MARIO YPIRANGA",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.087952937311556",
+  "lng": "-60.01851975917817",
+  "atualizadoEm": "2026-12-14T15:00:41.938Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T15:00:41.939Z"
+ },
+ {
+  "n": "12",
+  "placa": "PLM - 15",
+  "nomeRemoto": "PLM - 15 - GIGANTE ESCOLA",
+  "tipoCarreta": "Maior",
+  "tbInstalada": "TB01",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "000",
+  "endereco": "AV. ALPHAVILE - FRENTE ESCOLA",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.048197911604269",
+  "lng": "-59.94739562273026",
+  "atualizadoEm": "2026-12-14T15:01:50.255Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T15:01:50.255Z"
+ },
+ {
+  "n": "13",
+  "placa": "PLM - 16",
+  "nomeRemoto": "PLM - 16 - PASSARÃO GOVERNO",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB 01",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "AV. BRASIL - FRENTE GOVERNO",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.0913061817677434",
+  "lng": "-60.060566067695625",
+  "atualizadoEm": "2026-12-14T15:03:14.180Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T15:03:14.180Z"
+ },
+ {
+  "n": "14",
+  "placa": "PLM - 17",
+  "nomeRemoto": "PLM - 17 - PASSARÃO RESTAURAÇÃO",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB - 01",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "AV. CORONEL TEIXEIRA - FRENTE IGREJA MIR",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.088161971367828",
+  "lng": "-60.06220221519471",
+  "atualizadoEm": "2026-12-14T15:04:58.103Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T15:04:58.103Z"
+ },
+ {
+  "n": "15",
+  "placa": "PLM - 18",
+  "nomeRemoto": "PLM - 18 - APA MANOA",
+  "tipoCarreta": "Menor",
+  "tbInstalada": "TB - 01",
+  "tbNumero": "000",
+  "roteador": "SIM",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "SIM",
+  "endereco": "APA MANOA",
+  "statusPLM": "EM USO",
+  "roteadorNum": "000",
+  "lat": "-3.035250380019427",
+  "lng": "-60.00115245580674",
+  "atualizadoEm": "2026-12-14T15:06:11.031Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T15:06:11.031Z"
+ },
+ {
+  "n": "16",
+  "placa": "2 X 2",
+  "nomeRemoto": "PARADA",
+  "tipoCarreta": "2x2",
+  "tbInstalada": "PARADA",
+  "tbNumero": "000",
+  "roteador": "NÃO",
+  "telChip": "000",
+  "iccid": "000",
+  "temporizador": "000",
+  "endereco": "PARADA DEPÓSITO JÉSSICA",
+  "statusPLM": "DISPONÍVEL",
+  "atualizadoEm": "2026-12-14T15:06:45.475Z",
+  "cadastradoPor": "ROBERT FURTUOSO",
+  "cadastradoPorEm": "2026-12-14T15:06:45.475Z"
+ }
+];
 
 /* ============================================================
    3. ARMAZENAMENTO
@@ -2154,7 +2464,7 @@ function carregar(){
   if(cru){
     try{
       const d = JSON.parse(cru);
-      if(Array.isArray(d.bens) && d.bens.length){
+      if(Array.isArray(d.bens) && d.bens.length && d.bens.some(b => b.placa || (b.ocorrencias||[]).length)){
         BENS = d.bens;
         /* "Aguardando peça" virou "Requisição de material". Converte o que já
            estava gravado, senão as O.S antigas ficariam com um status que não
@@ -2183,7 +2493,8 @@ function carregar(){
       }
     }catch(e){ /* arquivo ilegível: volta para os de fábrica */ }
   }
-  BENS = DE_FABRICA.map(bemNovo);
+  BENS = DE_FABRICA.map(f => Object.assign(bemNovo(f), {
+    atualizadoEm:f.atualizadoEm||"", cadastradoPor:f.cadastradoPor||"", cadastradoPorEm:f.cadastradoPorEm||""}));
 }
 
 /* ============================================================
@@ -3682,6 +3993,7 @@ const ModoTV = (() => {
           <div class="k"><b id="mtvOk">0</b><span>em uso</span></div>
           <div class="v"><b id="mtvProb">0</b><span>disponível</span></div>
           <div class="a"><b id="mtvMat">0</b><span>em manutenção</span></div>
+          <div class="o"><b id="mtvOS">0</b><span>com O.S aberta</span></div>
         </div>
       </section>
     </div>`;
@@ -3728,6 +4040,7 @@ const ModoTV = (() => {
     raiz.querySelector("#mtvOk").textContent = ok;
     raiz.querySelector("#mtvProb").textContent = pr;
     raiz.querySelector("#mtvMat").textContent = mt;
+    raiz.querySelector("#mtvOS").textContent = BENS.filter(b => celulas[String(b.n)] && ocorrenciaCorrente(b)).length;
     Geo.pintarTV();
 
   }
