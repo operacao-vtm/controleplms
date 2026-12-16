@@ -1312,7 +1312,10 @@ html[data-tema="escuro"] .rp-mais{color:#4ADE9E}
   body.imprimindo-rp table.rp th{font-size:8px;letter-spacing:.03em}
 }
 </style>
-<style>.modo-tv-link #mtvSair{display:none!important}</style>
+<style>.modo-tv-link #mtvSair{display:none!important}
+/* Leveza: com o Modo TV aberto, o resto do sistema (que fica por baixo, coberto)
+   sai da tela de vez — o aparelho não gasta desenhando o que ninguém vê. */
+html.mtv-aberto body > *:not(.mtv){display:none!important}</style>
 </head>
 <body>
 
@@ -2511,8 +2514,14 @@ const Geo = (() => {
       inst = criar(el, escuro, fixo);
       if(qual === "tv") tv = inst; else tec = inst;
     }
-    inst.mapa.invalidateSize();
-    const n = marcar(inst);
+    /* Leveza: antes os pontos eram apagados e refeitos a cada conferência (5 s).
+       Agora só quando muda a posição, o status ou o nome de algum PLM; e o mapa
+       só é reajustado quando o espaço dele muda de tamanho. */
+    const w = el.clientWidth, h = el.clientHeight;
+    if(inst.w !== w || inst.h !== h){ inst.w = w; inst.h = h; inst.mapa.invalidateSize(); }
+    const assin = BENS.map(b => [b.n, b.lat, b.lng, b.statusPLM, b.placa].join("|")).join(";");
+    let n = inst.qtd;
+    if(inst.assin !== assin){ n = marcar(inst); inst.assin = assin; inst.qtd = n; }
     msg.textContent = "Nenhuma carreta localizada ainda. Marque o ponto na ficha do Registro administrativo.";
     msg.hidden = n > 0;
   }
@@ -4226,7 +4235,8 @@ const ModoTV = (() => {
       c.classList.toggle("st-disp", st === "DISPONÍVEL");
       c.classList.toggle("st-manu", st === "EM MANUTENÇÃO");
       c.classList.toggle("sem", !(st === "EM USO" || st === "DISPONÍVEL" || st === "EM MANUTENÇÃO"));
-      c.textContent = String(b.placa || "").trim() || ("PLM " + b.n);
+      const nome = String(b.placa || "").trim() || ("PLM " + b.n);
+      if(c.textContent !== nome) c.textContent = nome;
       if(st === "EM USO") ok++; else if(st === "DISPONÍVEL") pr++; else if(st === "EM MANUTENÇÃO") mt++;
     });
     raiz.querySelector("#mtvOk").textContent = ok;
@@ -4244,19 +4254,22 @@ const ModoTV = (() => {
     pintar();
   }
 
+  /* Leveza: o anel e o relógio são atualizados 4 vezes por segundo (antes, a cada
+     quadro da tela, umas 60 vezes) e só quando o valor muda. */
+  const poe = (el, v) => { if(el && el.textContent !== v) el.textContent = v; };
   function quadroAnel(){
     if(!raiz || !raiz.classList.contains("on")) return;
     const dec = Math.min(Date.now() - ultima, CICLO);
-    raiz.querySelector("#mtvAnel").style.strokeDashoffset = (75.4 * dec / CICLO).toFixed(1);
+    const anel = raiz.querySelector("#mtvAnel"), off = (75.4 * dec / CICLO).toFixed(1);
+    if(anel.style.strokeDashoffset !== off) anel.style.strokeDashoffset = off;
     const s = raiz.querySelector("#mtvSinal"), tx = raiz.querySelector("#mtvSinalTxt");
     const erro = Nuvem.conectada && Nuvem.estado === "erro";
     s.classList.toggle("erro", !!erro);
-    tx.textContent = erro ? "Sem conexão · tentando de novo"
+    poe(tx, erro ? "Sem conexão · tentando de novo"
       : dec < 900 ? "Atualizado às " + new Date(ultima).toLocaleTimeString("pt-BR")
-      : "Próxima conferência em " + Math.max(1, Math.ceil((CICLO - dec)/1000)) + " s";
+      : "Próxima conferência em " + Math.max(1, Math.ceil((CICLO - dec)/1000)) + " s");
     const d = new Date();
-    raiz.querySelector("#mtvRelogio").textContent = doisDig(d.getHours()) + ":" + doisDig(d.getMinutes());
-    quadro = requestAnimationFrame(quadroAnel);
+    poe(raiz.querySelector("#mtvRelogio"), doisDig(d.getHours()) + ":" + doisDig(d.getMinutes()));
   }
 
   function montarGrade(){
@@ -4282,7 +4295,8 @@ const ModoTV = (() => {
     ultima = Date.now(); pintar();
     conferir();
     clearInterval(timer); timer = setInterval(conferir, CICLO);
-    cancelAnimationFrame(quadro); quadro = requestAnimationFrame(quadroAnel);
+    clearInterval(quadro); quadro = setInterval(quadroAnel, 250); quadroAnel();
+    document.documentElement.classList.add("mtv-aberto");
   }
 
   function fechar(){
@@ -4291,7 +4305,8 @@ const ModoTV = (() => {
     raiz.classList.remove("on");
     clearInterval(timer); timer = null;
     clearInterval(timerEscala); timerEscala = null;
-    cancelAnimationFrame(quadro);
+    clearInterval(quadro); quadro = null;
+    document.documentElement.classList.remove("mtv-aberto");
     document.body.style.overflow = "";
     try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){}
   }
@@ -7942,7 +7957,11 @@ if(Nuvem.conectada){
   /* Varredura a cada 20s: o que outra pessoa registrar aparece rápido aqui.
      Quem salva algo já dispara a sincronização na hora — isto é só para pegar
      as mudanças alheias. Só roda com a aba à vista, para não gastar bateria. */
-  setInterval(() => { if(!document.hidden) Nuvem.sincronizar(false); }, 20000);
+  setInterval(() => {
+    if(document.hidden) return;
+    if(document.documentElement.classList.contains("mtv-aberto")) return;   /* o Modo TV já confere a cada 5 s */
+    Nuvem.sincronizar(false);
+  }, 20000);
   window.addEventListener("online", () => Nuvem.sincronizar(false));
   document.addEventListener("visibilitychange", () => { if(!document.hidden) Nuvem.sincronizar(false); });
 }
