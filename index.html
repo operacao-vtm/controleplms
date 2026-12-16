@@ -251,7 +251,7 @@ html.acesso-travado .item-modo{display:none}
 .mtv{position:fixed;inset:0;z-index:300;background:#061418;display:none;place-items:center;overflow:hidden;
   font-family:"Open Sans",system-ui,-apple-system,"Segoe UI",sans-serif;color:#E6F2F3}
 .mtv.on{display:grid}
-.mtv-palco{width:1920px;height:1080px;position:absolute;left:50%;top:50%;background:#0B1F24;transform-origin:center;flex:none;overflow:hidden}
+.mtv-palco{width:1920px;height:1080px;position:absolute;left:0;top:0;background:#0B1F24;-webkit-transform-origin:0 0;transform-origin:0 0;flex:none;overflow:hidden}
 .mtv-palco::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:linear-gradient(90deg,#24385C,#3B62A8 45%,#FDBC22)}
 .mtv-cab{position:absolute;left:56px;right:56px;top:34px;height:84px;display:flex;align-items:center;gap:28px}
 .mtv-cab .logo-marca{width:150px;height:49px}
@@ -4179,10 +4179,25 @@ const ModoTV = (() => {
     window.addEventListener("resize", escala);
   }
 
+  /* Encaixe na TV: o quadro de 1920x1080 é reduzido até caber inteiro na tela.
+     A TV box às vezes informa um tamanho maior que o real (estica a página até
+     1920), então vale a MENOR medida entre janela, página e tela do aparelho.
+     MARGEM: folga de 2% em cada lado, porque muitas TVs cortam a borda da
+     imagem (overscan). Refeito a cada 2 s enquanto o Modo TV está aberto. */
+  const MARGEM = 0.96;
   function escala(){
     const p = raiz && raiz.querySelector("#mtvPalco");
-    if(p) p.style.transform = "translate(-50%,-50%) scale(" + Math.min(innerWidth/1920, innerHeight/1080) + ")";
+    if(!p) return;
+    const de = document.documentElement;
+    const menor = l => { const v = l.filter(n => n > 0); return v.length ? Math.min.apply(null, v) : 0; };
+    const W = menor([de.clientWidth, window.innerWidth, screen.width]) || 1920;
+    const H = menor([de.clientHeight, window.innerHeight, screen.height]) || 1080;
+    const s = Math.min(W / 1920, H / 1080) * MARGEM;
+    const x = Math.round((W - 1920 * s) / 2), y = Math.round((H - 1080 * s) / 2);
+    const t = "translate(" + x + "px," + y + "px) scale(" + s + ")";
+    if(p.style.transform !== t){ p.style.webkitTransform = t; p.style.transform = t; }
   }
+  let timerEscala = null;
 
   function telaCheia(){
     try{
@@ -4263,6 +4278,7 @@ const ModoTV = (() => {
     raiz.classList.add("on");
     document.body.style.overflow = "hidden";
     escala(); telaCheia();
+    clearInterval(timerEscala); timerEscala = setInterval(escala, 2000);
     ultima = Date.now(); pintar();
     conferir();
     clearInterval(timer); timer = setInterval(conferir, CICLO);
@@ -4274,6 +4290,7 @@ const ModoTV = (() => {
     if(document.documentElement.classList.contains("modo-tv-link")) return;   /* aberto pelo link #tv: a TV fica no Modo TV */
     raiz.classList.remove("on");
     clearInterval(timer); timer = null;
+    clearInterval(timerEscala); timerEscala = null;
     cancelAnimationFrame(quadro);
     document.body.style.overflow = "";
     try{ if(document.fullscreenElement) document.exitFullscreen(); }catch(e){}
