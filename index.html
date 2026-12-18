@@ -1849,7 +1849,7 @@ const STATUS_TELA = ["Online","Offline"];   // campo próprio, acima do Tipo: co
 const CHAVE = "vtm_plm_v1";
 /* Versão do sistema: sobe a cada arquivo novo entregue. Aparece no topo, no menu ⋮,
    na tela de entrada e no Modo TV, para saber qual arquivo está no ar. */
-const VERSAO = "1.0", VERSAO_DATA = "14/12/2026 13:40";
+const VERSAO = "1.1", VERSAO_DATA = "18/12/2026 10:00";
 function pintarVersao(){
   document.querySelectorAll("[data-versao]").forEach(e => { e.textContent = "Versão " + VERSAO + " · " + VERSAO_DATA; });
   document.querySelectorAll("[data-versao-curta]").forEach(e => { e.textContent = "v" + VERSAO; });
@@ -3115,7 +3115,11 @@ const Nuvem = {
         BENS.push(b); porN[String(rb.n)] = b; mudou = true;
       }
       if(this.fila.has(String(rb.n))) return;             // alteração local ainda não enviada vence
-      if(String(rb.atualizadoEm||"") <= String(b.atualizadoEm||"")) return;
+      /* O aparelho tem deste PLM uma versão MAIS NOVA que a do banco e ela não está
+         na fila: é uma alteração que não chegou ao banco (ou foi coberta por um
+         aparelho desatualizado). Volta para a fila e sobe na próxima conferência. */
+      if(String(rb.atualizadoEm||"") < String(b.atualizadoEm||"")){ this.fila.add(String(b.n)); mudou = true; return; }
+      if(String(rb.atualizadoEm||"") === String(b.atualizadoEm||"")) return;
       TODAS_AS_COLUNAS.forEach(c => {
         if(c.c !== "n") b[c.c] = rb[c.c] == null ? "" : String(rb[c.c]);
       });
@@ -3125,9 +3129,9 @@ const Nuvem = {
       b.cadastradoPor = rb.cadastradoPor||"";
       b.cadastradoPorEm = rb.cadastradoPorEm||b.cadastradoPorEm||"";
       b.atualizadoEm = rb.atualizadoEm||"";
-      /* A base pode chegar sem o chip (coluna ainda vazia): o da planilha
-         de chips volta, como acontece ao abrir o painel. */
-      chipsDaPlanilha(b);
+      /* (Aqui havia uma chamada a chipsDaPlanilha, que veio do BusaoEasy e não existe
+         no PLM: dava erro na primeira mudança vinda do banco, a conferência parava no
+         meio e o aparelho ficava com o mapa e os dados desatualizados.) */
       mudou = true;
     });
 
